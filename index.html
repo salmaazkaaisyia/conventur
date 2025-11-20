@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Konverter Mata Uang Modern</title>
+
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap');
+
+    :root {
+        --primary: #5f7bff;
+        --primary2: #7bdff2;
+        --bg: #0d1117;
+        --glass-bg: rgba(255,255,255,0.15);
+        --card-bg: rgba(255,255,255,0.20);
+        --border: rgba(255,255,255,0.25);
+        --txt: #ffffff;
+    }
+
+    body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: linear-gradient(135deg, #5f7bff, #0d1117);
+        font-family: "Poppins", sans-serif;
+        color: var(--txt);
+        overflow: hidden;
+        position: relative;
+    }
+
+    .container {
+        width: 450px;
+        background: var(--glass-bg);
+        padding: 30px;
+        border-radius: 18px;
+        backdrop-filter: blur(12px);
+        border: 1px solid var(--border);
+        box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+        animation: fadeIn 0.8s ease;
+        position: relative;
+        z-index: 10;
+    }
+
+    @keyframes fadeIn {
+        from { transform: translateY(20px); opacity: 0; }
+        to   { transform: translateY(0); opacity: 1; }
+    }
+
+    h2 { text-align: center; margin: 0 0 20px; font-weight: 600; letter-spacing: .5px; }
+    label { font-size: 14px; margin-top: 15px; display: block; }
+
+    select, input {
+        width: 100%; margin-top: 6px; padding: 12px 14px;
+        border-radius: 10px; border: 1px solid var(--border);
+        background: var(--card-bg); color: var(--txt);
+        outline: none; font-size: 15px; transition: .25s;
+    }
+
+    select:focus, input:focus {
+        border-color: var(--primary2);
+        box-shadow: 0 0 10px rgba(123, 223, 242, 0.5);
+    }
+
+    button {
+        width: 100%; padding: 13px; margin-top: 18px;
+        border-radius: 10px; border: none; font-size: 15px;
+        color: white; cursor: pointer; transition: .25s;
+        letter-spacing: .5px;
+    }
+
+    .convert-btn {
+        background: linear-gradient(135deg, var(--primary), var(--primary2));
+    }
+    .convert-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0,0,0,0.35); }
+
+    .reset-btn { background: #e74c3c; margin-top: 10px; }
+    .reset-btn:hover { background: #c0392b; transform: scale(1.02); }
+
+    .result {
+        background: rgba(255,255,255,0.15);
+        border-left: 5px solid var(--primary);
+        padding: 15px; margin-top: 25px;
+        border-radius: 12px; display: none;
+        animation: pop .5s ease;
+    }
+
+    @keyframes pop {
+        from { opacity: 0; transform: scale(0.95); }
+        to   { opacity: 1; transform: scale(1); }
+    }
+
+    /* ============================
+       BENDERA TERBANG (BARU)
+    ============================ */
+    .flag {
+        position: absolute;
+        opacity: .8;
+        animation: fly linear infinite;
+        z-index: 1;
+    }
+
+    @keyframes fly {
+        0% {
+            transform: translateY(100vh) rotate(0deg);
+            opacity: 0;
+        }
+        10% {
+            opacity: 1;
+        }
+        100% {
+            transform: translateY(-20vh) rotate(360deg);
+            opacity: 0;
+        }
+    }
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h2>KONVERTER MATA UANG</h2>
+
+    <label>Dari Mata Uang:</label>
+    <select id="from">
+        <option value="IDR">IDR - Rupiah</option>
+        <option value="USD">USD - Dollar</option>
+        <option value="EUR">EUR - Euro</option>
+        <option value="JPY">JPY - Yen</option>
+        <option value="MYR">MYR - Ringgit</option>
+        <option value="SAR">SAR - Riyal</option>
+    </select>
+
+    <label>Ke Mata Uang:</label>
+    <select id="to">
+        <option value="USD">USD - Dollar</option>
+        <option value="EUR">EUR - Euro</option>
+        <option value="JPY">JPY - Yen</option>
+        <option value="MYR">MYR - Ringgit</option>
+        <option value="SAR">SAR - Riyal</option>
+        <option value="IDR">IDR - Rupiah</option>
+    </select>
+
+    <label>Jumlah:</label>
+    <input type="text" id="amount" placeholder="Masukkan jumlah angka" oninput="formatRupiah(this)">
+
+    <button class="convert-btn" onclick="convert()">Konversi</button>
+    <button class="reset-btn" onclick="resetForm()">Mulai Ulang</button>
+
+    <div id="result" class="result"></div>
+</div>
+
+<script>
+// Kurs offline
+const RATES = {
+    "USD": 16000, "EUR": 17000, "JPY": 110,
+    "MYR": 3500, "SAR": 4300
+};
+
+// List bendera
+const FLAGS = [
+    "us","id","jp","fr","gb","de","it","nl","kr","cn","ru","in","my","sa",
+    "bg","pl","es","pt","se","fi","no","dk","be","ch","at","cz","ua","mx",
+    "br","ca","au","sg","ae","ar","cl","co","tr","za"
+];
+
+// ============================================
+// BENDERA LANGSUNG TERBANG (TIDAK DIAM DAHULU)
+// ============================================
+function spawnFlags() {
+    for (let i = 0; i < 45; i++) {
+        let img = document.createElement("img");
+        img.src = `https://flagcdn.com/48x36/${FLAGS[Math.floor(Math.random()*FLAGS.length)]}.png`;
+        img.className = "flag";
+
+        img.style.left = Math.random() * 100 + "vw";
+        img.style.width = (28 + Math.random()*28) + "px";
+        img.style.animationDuration = (4 + Math.random()*8) + "s";
+        img.style.animationDelay = (Math.random()*1.5) + "s";
+
+        document.body.appendChild(img);
+    }
+}
+
+spawnFlags();
+
+function formatRupiah(input) {
+    let value = input.value.replace(/[^0-9]/g, "");
+    input.value = value.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function cleanNumber(str) { return parseFloat(str.replace(/\./g, "")) || 0; }
+
+function convert() {
+    let from = document.getElementById("from").value;
+    let to = document.getElementById("to").value;
+    let amount = cleanNumber(document.getElementById("amount").value);
+    let resultDiv = document.getElementById("result");
+
+    if (!amount || amount <= 0) return alert("Masukkan jumlah yang benar!");
+    if (from === to) return alert("Mata uang asal dan tujuan tidak boleh sama!");
+
+    let result = 0;
+    if (from === "IDR") result = amount / RATES[to];
+    else if (to === "IDR") result = amount * RATES[from];
+    else result = (amount * RATES[from]) / RATES[to];
+
+    resultDiv.style.display = "block";
+    resultDiv.innerHTML =
+        `<b>${amount.toLocaleString("id-ID")} ${from}</b> = 
+         <b>${result.toLocaleString("id-ID",{maximumFractionDigits:2})} ${to}</b>`;
+}
+
+function resetForm() {
+    document.getElementById("from").value = "IDR";
+    document.getElementById("to").value = "USD";
+    document.getElementById("amount").value = "";
+    document.getElementById("result").style.display = "none";
+}
+</script><!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Konverter Mata Uang Modern</title>
+
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap');
+
+    :root {
+        --primary: #5f7bff;
+        --primary2: #7bdff2;
+        --bg: #0d1117;
+        --glass-bg: rgba(255,255,255,0.15);
+        --card-bg: rgba(255,255,255,0.20);
+        --border: rgba(255,255,255,0.25);
+        --txt: #ffffff;
+    }
+
+    body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: linear-gradient(135deg, #5f7bff, #0d1117);
+        font-family: "Poppins", sans-serif;
+        color: var(--txt);
+        overflow: hidden;
+        position: relative;
+    }
+
+    .container {
+        width: 450px;
+        background: var(--glass-bg);
+        padding: 30px;
+        border-radius: 18px;
+        backdrop-filter: blur(12px);
+        border: 1px solid var(--border);
+        box-shadow: 0 8px 40px rgba(0,0,0,0.4);
+        animation: fadeIn 0.8s ease;
+        position: relative;
+        z-index: 10;
+    }
+
+    @keyframes fadeIn {
+        from { transform: translateY(20px); opacity: 0; }
+        to   { transform: translateY(0); opacity: 1; }
+    }
+
+    h2 { 
+        text-align: center; 
+        margin: 0 0 20px; 
+        font-weight: 600; 
+        letter-spacing: .5px; 
+    }
+
+    label { 
+        font-size: 14px; 
+        margin-top: 15px; 
+        display: block; 
+    }
+
+    /* ==== DROPOWN & INPUT STANDAR ==== */
+    select, input {
+        width: 100%; 
+        margin-top: 6px; 
+        padding: 12px 14px;
+        border-radius: 10px; 
+        border: 1px solid var(--border);
+        background: var(--card-bg); 
+        color: var(--txt);
+        outline: none; 
+        font-size: 10px; 
+        transition: .25s;
+    }
+
+    select:focus, input:focus {
+        border-color: var(--primary2);
+        box-shadow: 0 0 10px rgba(123, 223, 242, 0.5);
+    }
+
+    button {
+        width: 100%; 
+        padding: 13px; 
+        margin-top: 18px;
+        border-radius: 10px; 
+        border: none; 
+        font-size: 15px;
+        color: white; 
+        cursor: pointer; 
+        transition: .25s;
+        letter-spacing: .5px;
+    }
+
+    .convert-btn {
+        background: linear-gradient(135deg, var(--primary), var(--primary2));
+    }
+    .convert-btn:hover { 
+        transform: translateY(-2px); 
+        box-shadow: 0 8px 18px rgba(0,0,0,0.35); 
+    }
+
+    .reset-btn { 
+        background: #e74c3c; 
+        margin-top: 10px; 
+    }
+    .reset-btn:hover { 
+        background: #c0392b; 
+        transform: scale(1.02); 
+    }
+
+    .result {
+        background: rgba(255,255,255,0.15);
+        border-left: 5px solid var(--primary);
+        padding: 15px; 
+        margin-top: 25px;
+        border-radius: 12px; 
+        display: none;
+        animation: pop .5s ease;
+    }
+
+    @keyframes pop {
+        from { opacity: 0; transform: scale(0.95); }
+        to   { opacity: 1; transform: scale(1); }
+    }
+
+    /* ============================
+       BENDERA TERBANG 
+    ============================ */
+    .flag {
+        position: absolute;
+        opacity: .8;
+        animation: fly linear infinite;
+        z-index: 1;
+    }
+
+    @keyframes fly {
+        0% {
+            transform: translateY(100vh) rotate(0deg);
+            opacity: 0;
+        }
+        10% { opacity: 1; }
+        100% {
+            transform: translateY(-20vh) rotate(360deg);
+            opacity: 0;
+        }
+    }
+
+    /* ============================
+       PERBAIKAN: AGAR TEKS JELAS
+    ============================ */
+    select {
+        color: #ffffff !important;
+        background-color: rgba(20,20,30,0.7) !important;
+    }
+
+    select option {
+        background: #1a1e2a !important;
+        color: #ffffff !important;
+    }
+
+    /* === INPUT "JUMLAH" DISESUAIKAN === */
+    input[type="text"], input[type="number"] {
+        width: 93%;
+        margin-top: 6px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background-color: rgba(20,20,30,0.7) !important;
+        color: #ffffff !important;
+        font-size: 15px;
+        outline: none;
+    }
+</style>
+
+</head>
+
+<body>
+
+<!-- (Bagian body kode kamu tetap sama) -->
+
+
+
+</body>
+</html>
